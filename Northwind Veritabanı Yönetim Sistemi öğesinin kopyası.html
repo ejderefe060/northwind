@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Northwind Veritabanı Yönetim Sistemi</title>
+    <!-- Bootstrap 5 CSS ve Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <!-- Inter Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f1f5f9;
+            font-family: 'Inter', sans-serif;
+            color: #1e293b;
+        }
+        /* Sol Menü (Sidebar) Tasarımı */
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            color: #fff;
+            box-shadow: 4px 0 15px rgba(0, 0, 0, 0.05);
+        }
+        .sidebar .nav-link {
+            color: #94a3b8;
+            padding: 12px 16px;
+            border-radius: 10px;
+            margin-bottom: 6px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        .sidebar .nav-link:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #f8fafc;
+        }
+        .sidebar .nav-link.active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+        }
+        /* Kart ve Gölgelendirme Efektleri */
+        .stat-card {
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #ffffff;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            transition: transform 0.2s ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+        }
+        .kpi-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+        /* Canlı SQL Editörü */
+        .sql-editor {
+            font-family: 'Consolas', 'Courier New', monospace;
+            background: #0f172a;
+            color: #38bdf8;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            font-size: 0.95rem;
+        }
+        .sql-editor:focus {
+            background: #0f172a;
+            color: #7dd3fc;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 0.25rem rgba(59, 130, 246, 0.25);
+        }
+        /* Özel Bildirim Kutusu (Toast) */
+        #customToastContainer {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 9999;
+        }
+        @media (max-width: 767.98px) {
+            .sidebar {
+                min-height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="row">
+        <!-- Sol Menü (Sidebar) -->
+        <nav class="col-md-3 col-lg-2 d-md-block sidebar p-3">
+            <div class="d-flex align-items-center mb-1 px-2 pt-2">
+                <div class="bg-primary text-white rounded-3 p-2 me-2 d-flex align-items-center justify-content-center">
+                    <i class="bi bi-database-fill-gear fs-5"></i>
+                </div>
+                <div>
+                    <h5 class="fw-bold mb-0 text-white">Northwind DB</h5>
+                    <small class="text-info" style="font-size: 0.72rem;">İlişkisel Veritabanı Sistemi</small>
+                </div>
+            </div>
+            <hr class="border-secondary my-3 opacity-25">
+            
+            <ul class="nav flex-column" id="mainNav">
+                <li class="nav-item">
+                    <a class="nav-link active" data-tab="dashboard">
+                        <i class="bi bi-speedometer2 me-2 fs-5"></i>Genel Bakış
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-tab="products">
+                        <i class="bi bi-box-seam me-2 fs-5"></i>Ürünler (Products)
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-tab="orders">
+                        <i class="bi bi-cart-check me-2 fs-5"></i>Siparişler (Orders)
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-tab="customers">
+                        <i class="bi bi-people me-2 fs-5"></i>Müşteriler & Tedarik
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" data-tab="sql">
+                        <i class="bi bi-terminal me-2 fs-5"></i>Canlı SQL Konsolu
+                    </a>
+                </li>
+            </ul>
+
+            <hr class="border-secondary my-4 opacity-25">
+            <div class="px-2">
+                <div class="small text-secondary mb-2">
+                    <i class="bi bi-hdd-fill me-1 text-success"></i>LocalStorage Aktif
+                </div>
+                <button class="btn btn-outline-warning btn-sm w-100 rounded-3" onclick="openResetModal()">
+                    <i class="bi bi-arrow-counterclockwise me-1"></i>Veritabanını Sıfırla
+                </button>
+            </div>
+        </nav>
+
+        <!-- Ana İçerik Alanı -->
+        <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 py-4">
+
+            <!-- 1. GENEL BAKIŞ (DASHBOARD) -->
+            <div id="tab-dashboard" class="tab-section">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="fw-bold mb-1">Northwind Veritabanı Özeti</h3>
+                        <p class="text-muted small mb-0">Sistemdeki tüm tabloların anlık durumu ve ilişkisel mimari özeti</p>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill">
+                        <i class="bi bi-check-circle-fill me-1"></i>7 İlişkisel Tablo Bağlı
+                    </span>
+                </div>
+
+                <!-- KPI Kartları -->
+                <div class="row g-3 mb-4" id="kpiCards"></div>
+
+                <div class="row g-4">
+                    <!-- Kritik Stok Tablosu -->
+                    <div class="col-lg-7">
+                        <div class="card stat-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0">
+                                    <i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>
+                                    Kritik Stok Seviyesindeki Ürünler
+                                </h6>
+                                <span class="badge bg-danger-subtle text-danger">UnitsInStock &le; ReorderLevel</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0" id="lowStockTable"></table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- İlişkisel Veritabanı Şeması -->
+                    <div class="col-lg-5">
+                        <div class="card stat-card p-4 h-100">
+                            <h6 class="fw-bold mb-3">
+                                <i class="bi bi-diagram-3-fill text-primary me-2"></i>İlişkisel Veritabanı Şeması (ER Özeti)
+                            </h6>
+                            <ul class="list-group list-group-flush small">
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Categories</strong> <code class="text-primary">(CategoryID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Products</strong></span>
+                                </li>
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Suppliers</strong> <code class="text-primary">(SupplierID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Products</strong></span>
+                                </li>
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Products</strong> <code class="text-primary">(ProductID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Order_Details</strong></span>
+                                </li>
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Orders</strong> <code class="text-primary">(OrderID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Order_Details</strong></span>
+                                </li>
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Customers</strong> <code class="text-primary">(CustomerID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Orders</strong></span>
+                                </li>
+                                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                                    <span><strong>Employees</strong> <code class="text-primary">(EmployeeID PK)</code></span>
+                                    <span class="text-muted">1 : N &rarr; <strong>Orders</strong></span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. ÜRÜNLER (PRODUCTS CRUD) -->
+            <div id="tab-products" class="tab-section d-none">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <div>
+                        <h3 class="fw-bold mb-1">Ürün Yönetimi (Products)</h3>
+                        <p class="text-muted small mb-0">Categories ve Suppliers tabloları ile ilişkili tam CRUD yönetimi</p>
+                    </div>
+                    <button class="btn btn-primary rounded-3 px-3" onclick="openProductModal()">
+                        <i class="bi bi-plus-lg me-1"></i>Yeni Ürün Ekle
+                    </button>
+                </div>
+
+                <!-- Filtreleme ve Arama Çubuğu -->
+                <div class="card stat-card p-3 mb-3">
+                    <div class="row g-2">
+                        <div class="col-md-5">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                                <input type="text" id="searchProduct" class="form-control border-start-0" placeholder="Ürün adına göre canlı ara..." onkeyup="renderProducts()">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <select id="filterCategory" class="form-select" onchange="renderProducts()"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <select id="filterStock" class="form-select" onchange="renderProducts()">
+                                <option value="all">Tüm Stok Durumları</option>
+                                <option value="low">Kritik Stoktaki Ürünler</option>
+                                <option value="sufficient">Yeterli Stok Olanlar</option>
+                                <option value="out">Tükenenler (Stok = 0)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ürünler Tablosu -->
+                <div class="card stat-card p-3">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Ürün Adı (ProductName)</th>
+                                    <th>Kategori</th>
+                                    <th>Tedarikçi</th>
+                                    <th>Birim Fiyat</th>
+                                    <th>Stok / Eşik</th>
+                                    <th>Durum</th>
+                                    <th class="text-end">İşlemler</th>
+                                </tr>
+                            </thead>
+                            <tbody id="productsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. SİPARİŞLER (ORDERS & ORDER_DETAILS) -->
+            <div id="tab-orders" class="tab-section d-none">
+                <div class="mb-3">
+                    <h3 class="fw-bold mb-1">Sipariş İşlemleri (Orders &amp; Order_Details)</h3>
+                    <p class="text-muted small mb-0">Yeni sipariş kaydı oluşturulduğunda ilgili ürünün stoğu otomatik olarak güncellenir</p>
+                </div>
+
+                <div class="row g-4">
+                    <!-- Yeni Sipariş Oluşturma Formu -->
+                    <div class="col-lg-4">
+                        <div class="card stat-card p-4">
+                            <h6 class="fw-bold mb-3 text-primary">
+                                <i class="bi bi-cart-plus-fill me-2"></i>Yeni Sipariş Oluştur
+                            </h6>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Müşteri (CustomerID)</label>
+                                <select id="orderCustomer" class="form-select"></select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Sorumlu Çalışan (EmployeeID)</label>
+                                <select id="orderEmployee" class="form-select"></select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small fw-semibold">Ürün (ProductID)</label>
+                                <select id="orderProduct" class="form-select" onchange="updateOrderPreview()"></select>
+                            </div>
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold">Adet (Quantity)</label>
+                                    <input type="number" id="orderQty" class="form-control" value="1" min="1" oninput="updateOrderPreview()">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small fw-semibold">Tahmini Tutar</label>
+                                    <input type="text" id="orderTotalPreview" class="form-control bg-light fw-bold text-success" readonly value="$0.00">
+                                </div>
+                            </div>
+                            <button class="btn btn-success w-100 rounded-3 py-2 fw-semibold" onclick="createOrder()">
+                                <i class="bi bi-check2-circle me-1"></i>Siparişi Onayla ve Stoktan Düş
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Geçmiş Siparişler (JOIN Görünümü) -->
+                    <div class="col-lg-8">
+                        <div class="card stat-card p-4">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold mb-0">
+                                    <i class="bi bi-receipt-cutoff me-2 text-secondary"></i>Kayıtlı Siparişler (JOIN Görünümü)
+                                </h6>
+                                <span class="badge bg-secondary-subtle text-secondary">Orders + Customers + Employees + Order_Details</span>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>Sipariş No</th>
+                                            <th>Tarih</th>
+                                            <th>Müşteri</th>
+                                            <th>Çalışan</th>
+                                            <th>Sipariş İçeriği</th>
+                                            <th class="text-end">Toplam</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ordersTableBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. MÜŞTERİLER & TEDARİKÇİLER -->
+            <div id="tab-customers" class="tab-section d-none">
+                <div class="mb-3">
+                    <h3 class="fw-bold mb-1">Müşteriler ve Tedarikçiler</h3>
+                    <p class="text-muted small mb-0">Customers ve Suppliers tablolarını görüntüleyin ve yeni kayıt ekleyin</p>
+                </div>
+
+                <div class="row g-4">
+                    <!-- Customers Bölümü -->
+                    <div class="col-lg-6">
+                        <div class="card stat-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-primary mb-0">
+                                    <i class="bi bi-building me-2"></i>Müşteriler (Customers)
+                                </h6>
+                                <button class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="modal" data-bs-target="#customerModal">
+                                    <i class="bi bi-plus-lg me-1"></i>Müşteri Ekle
+                                </button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0" id="customersTable"></table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Suppliers Bölümü -->
+                    <div class="col-lg-6">
+                        <div class="card stat-card p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-3">
+                                <h6 class="fw-bold text-success mb-0">
+                                    <i class="bi bi-truck me-2"></i>Tedarikçiler (Suppliers)
+                                </h6>
+                                <button class="btn btn-sm btn-outline-success rounded-3" data-bs-toggle="modal" data-bs-target="#supplierModal">
+                                    <i class="bi bi-plus-lg me-1"></i>Tedarikçi Ekle
+                                </button>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0" id="suppliersTable"></table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. CANLI SQL SORGU KONSOLU -->
+            <div id="tab-sql" class="tab-section d-none">
+                <div class="mb-3">
+                    <h3 class="fw-bold mb-1">Canlı Northwind SQL Sorgu Konsolu</h3>
+                    <p class="text-muted small mb-0">SELECT, WHERE ve ORDER BY ifadelerini kullanarak bellek içi Northwind tablolarını sorgulayın</p>
+                </div>
+
+                <div class="card stat-card p-4 mb-3">
+                    <label class="form-label small fw-bold text-muted">Hazır Örnek Sorgular:</label>
+                    <div class="mb-3 d-flex gap-2 flex-wrap">
+                        <button class="btn btn-sm btn-outline-primary rounded-pill" onclick="setSampleSQL('SELECT * FROM Products WHERE UnitPrice > 20 ORDER BY UnitPrice DESC')">
+                            Fiyatı 20$'dan Büyük Ürünler (Azalan)
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger rounded-pill" onclick="setSampleSQL('SELECT * FROM Products WHERE UnitsInStock <= ReorderLevel')">
+                            Kritik Stok Sorgusu
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="setSampleSQL('SELECT * FROM Orders ORDER BY OrderID DESC')">
+                            Tüm Siparişler
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="setSampleSQL('SELECT * FROM Customers WHERE Country = \'Mexico\'')">
+                            Meksika Müşterileri
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary rounded-pill" onclick="setSampleSQL('SELECT * FROM Employees')">
+                            Çalışanlar (Employees)
+                        </button>
+                    </div>
+
+                    <textarea id="sqlInput" rows="3" class="form-control sql-editor p-3 mb-3">SELECT * FROM Products WHERE UnitPrice > 20 ORDER BY UnitPrice DESC</textarea>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button class="btn btn-primary px-4 rounded-3" onclick="runSQL()">
+                            <i class="bi bi-play-fill me-1"></i>Sorguyu Çalıştır
+                        </button>
+                        <small class="text-muted">Tablolar: Categories, Suppliers, Products, Customers, Employees, Orders, Order_Details</small>
+                    </div>
+                </div>
+
+                <div class="card stat-card p-4">
+                    <div id="sqlMessage" class="small fw-semibold text-muted mb-2">Sonuçları görmek için sorguyu çalıştırın.</div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-bordered table-hover align-middle mb-0" id="sqlResultTable"></table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+</div>
+
+<!-- MODALLAR -->
+
+<!-- 1. Ürün Ekle / Düzenle Modal -->
+<div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold" id="productModalTitle">Ürün Bilgileri</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editProductId">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Ürün Adı (ProductName)</label>
+                    <input type="text" id="prodName" class="form-control" placeholder="Örn: Turkish Coffee">
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Kategori (CategoryID)</label>
+                        <select id="prodCategory" class="form-select"></select>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Tedarikçi (SupplierID)</label>
+                        <select id="prodSupplier" class="form-select"></select>
+                    </div>
+                </div>
+                <div class="row g-2">
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Birim Fiyat ($)</label>
+                        <input type="number" step="0.01" id="prodPrice" class="form-control" value="15.00">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Stok Adedi</label>
+                        <input type="number" id="prodStock" class="form-control" value="25">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small fw-semibold">Kritik Eşik</label>
+                        <input type="number" id="prodReorder" class="form-control" value="10">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary px-4" onclick="saveProduct()">Kaydet</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 2. Yeni Müşteri Ekle Modal -->
+<div class="modal fade" id="customerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Yeni Müşteri Ekle (Customers)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Müşteri Kodu (5 Harfli CustomerID)</label>
+                    <input type="text" id="custId" maxlength="5" class="form-control text-uppercase" placeholder="Örn: BITLS">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Şirket Adı (CompanyName)</label>
+                    <input type="text" id="custCompany" class="form-control" placeholder="Örn: Bitlis Teknoloji A.Ş.">
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Yetkili Kişi (ContactName)</label>
+                    <input type="text" id="custContact" class="form-control" placeholder="Örn: Ahmet Yılmaz">
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Şehir (City)</label>
+                        <input type="text" id="custCity" class="form-control" placeholder="Bitlis">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Ülke (Country)</label>
+                        <input type="text" id="custCountry" class="form-control" placeholder="Turkey">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-primary" onclick="saveCustomer()">Müşteri Ekle</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 3. Yeni Tedarikçi Ekle Modal -->
+<div class="modal fade" id="supplierModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Yeni Tedarikçi Ekle (Suppliers)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Tedarikçi Firma (CompanyName)</label>
+                    <input type="text" id="supCompany" class="form-control" placeholder="Örn: Anadolu Gıda Ltd.">
+                </div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Şehir (City)</label>
+                        <input type="text" id="supCity" class="form-control" placeholder="İstanbul">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Ülke (Country)</label>
+                        <input type="text" id="supCountry" class="form-control" placeholder="Turkey">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">İptal</button>
+                <button type="button" class="btn btn-success" onclick="saveSupplier()">Tedarikçi Ekle</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 4. Silme / Sıfırlama Onay Modalı (alert/confirm yerine özel modal) -->
+<div class="modal fade" id="confirmActionModal" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-body text-center p-4">
+                <i class="bi bi-exclamation-circle text-warning fs-1 mb-2 d-block"></i>
+                <h6 class="fw-bold mb-2" id="confirmModalTitle">Emin misiniz?</h6>
+                <p class="small text-muted mb-3" id="confirmModalText">Bu işlem geri alınamaz.</p>
+                <div class="d-flex gap-2 justify-content-center">
+                    <button type="button" class="btn btn-light btn-sm px-3" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" class="btn btn-danger btn-sm px-3" id="confirmModalBtn">Onayla</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Özel Bildirim Alanı -->
+<div id="customToastContainer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// Başlangıç Northwind İlişkisel Veri Seti
+const DEFAULT_DB = {
+    Categories: [
+        { CategoryID: 1, CategoryName: "Beverages", Description: "Soft drinks, coffees, teas, beers" },
+        { CategoryID: 2, CategoryName: "Condiments", Description: "Sweet and savory sauces, relishes" },
+        { CategoryID: 3, CategoryName: "Confections", Description: "Desserts, candies, and sweet breads" },
+        { CategoryID: 4, CategoryName: "Dairy Products", Description: "Cheeses" },
+        { CategoryID: 5, CategoryName: "Grains/Cereals", Description: "Breads, crackers, pasta, and cereal" },
+        { CategoryID: 6, CategoryName: "Seafood", Description: "Seaweed and fish" }
+    ],
+    Suppliers: [
+        { SupplierID: 1, CompanyName: "Exotic Liquids", City: "London", Country: "UK" },
+        { SupplierID: 2, CompanyName: "New Orleans Cajun Delights", City: "New Orleans", Country: "USA" },
+        { SupplierID: 3, CompanyName: "Tokyo Traders", City: "Tokyo", Country: "Japan" },
+        { SupplierID: 4, CompanyName: "Cooperativa de Quesos", City: "Oviedo", Country: "Spain" },
+        { SupplierID: 5, CompanyName: "Pavlova, Ltd.", City: "Melbourne", Country: "Australia" }
+    ],
+    Products: [
+        { ProductID: 1, ProductName: "Chai", SupplierID: 1, CategoryID: 1, UnitPrice: 18.00, UnitsInStock: 39, ReorderLevel: 10 },
+        { ProductID: 2, ProductName: "Chang", SupplierID: 1, CategoryID: 1, UnitPrice: 19.00, UnitsInStock: 17, ReorderLevel: 25 },
+        { ProductID: 3, ProductName: "Aniseed Syrup", SupplierID: 1, CategoryID: 2, UnitPrice: 10.00, UnitsInStock: 13, ReorderLevel: 25 },
+        { ProductID: 4, ProductName: "Chef Anton's Cajun Seasoning", SupplierID: 2, CategoryID: 2, UnitPrice: 22.00, UnitsInStock: 53, ReorderLevel: 0 },
+        { ProductID: 11, ProductName: "Queso Cabrales", SupplierID: 4, CategoryID: 4, UnitPrice: 21.00, UnitsInStock: 22, ReorderLevel: 30 },
+        { ProductID: 14, ProductName: "Tofu", SupplierID: 3, CategoryID: 6, UnitPrice: 23.25, UnitsInStock: 35, ReorderLevel: 0 },
+        { ProductID: 16, ProductName: "Pavlova", SupplierID: 5, CategoryID: 3, UnitPrice: 17.45, UnitsInStock: 29, ReorderLevel: 10 },
+        { ProductID: 22, ProductName: "Gustaf's Knäckebröd", SupplierID: 2, CategoryID: 5, UnitPrice: 21.00, UnitsInStock: 104, ReorderLevel: 25 },
+        { ProductID: 30, ProductName: "Nord-Ost Matjeshering", SupplierID: 3, CategoryID: 6, UnitPrice: 25.89, UnitsInStock: 8, ReorderLevel: 15 }
+    ],
+    Customers: [
+        { CustomerID: "ALFKI", CompanyName: "Alfreds Futterkiste", ContactName: "Maria Anders", City: "Berlin", Country: "Germany" },
+        { CustomerID: "ANATR", CompanyName: "Ana Trujillo Emparedados", ContactName: "Ana Trujillo", City: "México D.F.", Country: "Mexico" },
+        { CustomerID: "ANTON", CompanyName: "Antonio Moreno Taquería", ContactName: "Antonio Moreno", City: "México D.F.", Country: "Mexico" },
+        { CustomerID: "BERGS", CompanyName: "Berglunds snabbköp", ContactName: "Christina Berglund", City: "Luleå", Country: "Sweden" },
+        { CustomerID: "BLAUS", CompanyName: "Blauer See Delikatessen", ContactName: "Hanna Moos", City: "Mannheim", Country: "Germany" }
+    ],
+    Employees: [
+        { EmployeeID: 1, FirstName: "Nancy", LastName: "Davolio", Title: "Sales Representative" },
+        { EmployeeID: 2, FirstName: "Andrew", LastName: "Fuller", Title: "Vice President, Sales" },
+        { EmployeeID: 3, FirstName: "Janet", LastName: "Leverling", Title: "Sales Representative" },
+        { EmployeeID: 4, FirstName: "Margaret", LastName: "Peacock", Title: "Sales Representative" }
+    ],
+    Orders: [
+        { OrderID: 10248, CustomerID: "ALFKI", EmployeeID: 1, OrderDate: "2026-12-20" },
+        { OrderID: 10249, CustomerID: "ANTON", EmployeeID: 2, OrderDate: "2026-12-24" },
+        { OrderID: 10250, CustomerID: "BERGS", EmployeeID: 3, OrderDate: "2026-12-27" }
+    ],
+    Order_Details: [
+        { OrderID: 10248, ProductID: 1, UnitPrice: 18.00, Quantity: 5 },
+        { OrderID: 10248, ProductID: 11, UnitPrice: 21.00, Quantity: 2 },
+        { OrderID: 10249, ProductID: 14, UnitPrice: 23.25, Quantity: 4 },
+        { OrderID: 10250, ProductID: 16, UnitPrice: 17.45, Quantity: 10 }
+    ]
+};
+
+// LocalStorage Yükleme ve Kaydetme
+let db = JSON.parse(localStorage.getItem('northwind_spa_db_v2')) || JSON.parse(JSON.stringify(DEFAULT_DB));
+
+function saveDB() {
+    localStorage.setItem('northwind_spa_db_v2', JSON.stringify(db));
+}
+
+// Özel Toast Mesaj Gösterici (alert() yerine)
+function showNotify(message, type = 'success') {
+    const container = document.getElementById('customToastContainer');
+    const id = 'toast_' + Date.now();
+    const bgClass = type === 'danger' ? 'bg-danger' : (type === 'warning' ? 'bg-warning text-dark' : 'bg-success');
+    const icon = type === 'danger' ? 'bi-x-circle-fill' : (type === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-check-circle-fill');
+    
+    const html = `
+        <div id="${id}" class="toast align-items-center text-white ${bgClass} border-0 shadow-lg mb-2 show" role="alert">
+            <div class="d-flex">
+                <div class="toast-body fw-medium">
+                    <i class="bi ${icon} me-2"></i>${message}
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="document.getElementById('${id}').remove()"></button>
+            </div>
+        </div>
+    `;
+    container.insertAdjacentHTML('beforeend', html);
+    setTimeout(() => {
+        const el = document.getElementById(id);
+        if (el) el.remove();
+    }, 3500);
+}
+
+// Veritabanı Sıfırlama Onayı
+function openResetModal() {
+    document.getElementById('confirmModalTitle').innerText = "Veritabanını Sıfırla";
+    document.getElementById('confirmModalText').innerText = "Tüm eklediğiniz ürünler, siparişler ve müşteriler silinip başlangıç Northwind verilerine dönülecek.";
+    const btn = document.getElementById('confirmModalBtn');
+    btn.className = "btn btn-warning btn-sm px-3 fw-semibold";
+    btn.innerText = "Evet, Sıfırla";
+    btn.onclick = () => {
+        db = JSON.parse(JSON.stringify(DEFAULT_DB));
+        saveDB();
+        refreshAll();
+        bootstrap.Modal.getInstance(document.getElementById('confirmActionModal')).hide();
+        showNotify("Northwind veritabanı başlangıç durumuna sıfırlandı.", "warning");
+    };
+    new bootstrap.Modal(document.getElementById('confirmActionModal')).show();
+}
+
+// Sekme (Tab) Geçiş Mantığı
+document.querySelectorAll('#mainNav .nav-link').forEach(link => {
+    link.addEventListener('click', () => {
+        document.querySelectorAll('#mainNav .nav-link').forEach(l => l.classList.remove('active'));
+        link.classList.add('active');
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.add('d-none'));
+        document.getElementById('tab-' + link.dataset.tab).classList.remove('d-none');
+    });
+});
+
+// 1. DASHBOARD RENDER
+function renderDashboard() {
+    const totalRevenue = db.Order_Details.reduce((sum, od) => sum + (od.UnitPrice * od.Quantity), 0);
+    const lowStock = db.Products.filter(p => p.UnitsInStock <= p.ReorderLevel);
+
+    document.getElementById('kpiCards').innerHTML = `
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card kpi-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="kpi-icon bg-primary-subtle text-primary me-3"><i class="bi bi-box-seam"></i></div>
+                    <div>
+                        <small class="text-muted fw-medium">Toplam Ürün</small>
+                        <h4 class="fw-bold mb-0">${db.Products.length}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card kpi-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="kpi-icon bg-info-subtle text-info me-3"><i class="bi bi-cart-check"></i></div>
+                    <div>
+                        <small class="text-muted fw-medium">Toplam Sipariş</small>
+                        <h4 class="fw-bold mb-0">${db.Orders.length}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card kpi-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="kpi-icon bg-success-subtle text-success me-3"><i class="bi bi-currency-dollar"></i></div>
+                    <div>
+                        <small class="text-muted fw-medium">Toplam Ciro</small>
+                        <h4 class="fw-bold text-success mb-0">$${totalRevenue.toFixed(2)}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-xl-3">
+            <div class="card stat-card kpi-card p-3">
+                <div class="d-flex align-items-center">
+                    <div class="kpi-icon bg-danger-subtle text-danger me-3"><i class="bi bi-exclamation-triangle"></i></div>
+                    <div>
+                        <small class="text-muted fw-medium">Kritik Stok Uyarısı</small>
+                        <h4 class="fw-bold text-danger mb-0">${lowStock.length}</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    let lowHtml = `<thead class="table-light"><tr><th>Ürün Adı</th><th>Kategori</th><th>Mevcut Stok</th><th>Kritik Eşik</th></tr></thead><tbody>`;
+    if (lowStock.length === 0) {
+        lowHtml += `<tr><td colspan="4" class="text-center text-muted py-3">Kritik stok seviyesinde ürün bulunmuyor.</td></tr>`;
+    } else {
+        lowStock.forEach(p => {
+            const cat = db.Categories.find(c => c.CategoryID === p.CategoryID)?.CategoryName || '-';
+            lowHtml += `
+                <tr>
+                    <td class="fw-semibold">${p.ProductName}</td>
+                    <td><span class="badge bg-light text-dark border">${cat}</span></td>
+                    <td><span class="badge bg-danger">${p.UnitsInStock} adet</span></td>
+                    <td>${p.ReorderLevel} adet</td>
+                </tr>`;
+        });
+    }
+    lowHtml += `</tbody>`;
+    document.getElementById('lowStockTable').innerHTML = lowHtml;
+}
+
+// 2. ÜRÜNLER (PRODUCTS) RENDER & CRUD
+function renderProducts() {
+    const search = document.getElementById('searchProduct').value.toLowerCase();
+    const catFilter = document.getElementById('filterCategory').value;
+    const stockFilter = document.getElementById('filterStock').value;
+
+    const filtered = db.Products.filter(p => {
+        const matchName = p.ProductName.toLowerCase().includes(search);
+        const matchCat = catFilter === 'all' || p.CategoryID == catFilter;
+        let matchStock = true;
+        if (stockFilter === 'low') matchStock = p.UnitsInStock <= p.ReorderLevel;
+        else if (stockFilter === 'sufficient') matchStock = p.UnitsInStock > p.ReorderLevel;
+        else if (stockFilter === 'out') matchStock = p.UnitsInStock === 0;
+        return matchName && matchCat && matchStock;
+    });
+
+    const tbody = document.getElementById('productsTableBody');
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">Arama kriterlerine uygun ürün bulunamadı.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(p => {
+        const cat = db.Categories.find(c => c.CategoryID === p.CategoryID)?.CategoryName || '-';
+        const sup = db.Suppliers.find(s => s.SupplierID === p.SupplierID)?.CompanyName || '-';
+        let statusBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle">Yeterli</span>`;
+        if (p.UnitsInStock === 0) {
+            statusBadge = `<span class="badge bg-dark">Tükendi</span>`;
+        } else if (p.UnitsInStock <= p.ReorderLevel) {
+            statusBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Kritik Stok</span>`;
+        }
+
+        return `
+            <tr>
+                <td class="text-muted">#${p.ProductID}</td>
+                <td class="fw-semibold">${p.ProductName}</td>
+                <td>${cat}</td>
+                <td class="small text-muted">${sup}</td>
+                <td class="fw-semibold">$${Number(p.UnitPrice).toFixed(2)}</td>
+                <td><strong>${p.UnitsInStock}</strong> <span class="text-muted small">/ ${p.ReorderLevel}</span></td>
+                <td>${statusBadge}</td>
+                <td class="text-end">
+                    <button class="btn btn-sm btn-outline-primary me-1" title="Düzenle" onclick="openProductModal(${p.ProductID})">
+                        <i class="bi bi-pencil-square"></i>
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" title="Sil" onclick="confirmDeleteProduct(${p.ProductID})">
+                        <i class="bi bi-trash"></i>
+                    </button>
+                </td>
+            </tr>`;
+    }).join('');
+}
+
+function openProductModal(id = null) {
+    document.getElementById('prodCategory').innerHTML = db.Categories.map(c => `<option value="${c.CategoryID}">${c.CategoryName}</option>`).join('');
+    document.getElementById('prodSupplier').innerHTML = db.Suppliers.map(s => `<option value="${s.SupplierID}">${s.CompanyName}</option>`).join('');
+
+    if (id) {
+        const p = db.Products.find(x => x.ProductID === id);
+        document.getElementById('productModalTitle').innerText = `Ürün Düzenle (#${id})`;
+        document.getElementById('editProductId').value = id;
+        document.getElementById('prodName').value = p.ProductName;
+        document.getElementById('prodCategory').value = p.CategoryID;
+        document.getElementById('prodSupplier').value = p.SupplierID;
+        document.getElementById('prodPrice').value = p.UnitPrice;
+        document.getElementById('prodStock').value = p.UnitsInStock;
+        document.getElementById('prodReorder').value = p.ReorderLevel;
+    } else {
+        document.getElementById('productModalTitle').innerText = "Yeni Ürün Ekle";
+        document.getElementById('editProductId').value = "";
+        document.getElementById('prodName').value = "";
+        document.getElementById('prodPrice').value = "15.00";
+        document.getElementById('prodStock').value = "25";
+        document.getElementById('prodReorder').value = "10";
+    }
+    new bootstrap.Modal(document.getElementById('productModal')).show();
+}
+
+function saveProduct() {
+    const id = document.getElementById('editProductId').value;
+    const name = document.getElementById('prodName').value.trim();
+    const price = Number(document.getElementById('prodPrice').value);
+    const stock = Number(document.getElementById('prodStock').value);
+    const reorder = Number(document.getElementById('prodReorder').value);
+
+    if (!name) return showNotify("Lütfen ürün adını giriniz.", "danger");
+    if (price < 0 || stock < 0 || reorder < 0) return showNotify("Fiyat ve stok değerleri negatif olamaz.", "danger");
+
+    const item = {
+        ProductID: id ? Number(id) : (Math.max(...db.Products.map(p => p.ProductID), 0) + 1),
+        ProductName: name,
+        CategoryID: Number(document.getElementById('prodCategory').value),
+        SupplierID: Number(document.getElementById('prodSupplier').value),
+        UnitPrice: price,
+        UnitsInStock: stock,
+        ReorderLevel: reorder
+    };
+
+    if (id) {
+        const idx = db.Products.findIndex(p => p.ProductID == id);
+        db.Products[idx] = item;
+        showNotify(`"${name}" ürünü güncellendi.`);
+    } else {
+        db.Products.push(item);
+        showNotify(`"${name}" veritabanına eklendi.`);
+    }
+
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('productModal')).hide();
+    refreshAll();
+}
+
+function confirmDeleteProduct(id) {
+    const p = db.Products.find(x => x.ProductID === id);
+    document.getElementById('confirmModalTitle').innerText = "Ürünü Sil";
+    document.getElementById('confirmModalText').innerText = `"${p.ProductName}" adlı ürünü silmek istediğinize emin misiniz?`;
+    const btn = document.getElementById('confirmModalBtn');
+    btn.className = "btn btn-danger btn-sm px-3";
+    btn.innerText = "Sil";
+    btn.onclick = () => {
+        db.Products = db.Products.filter(x => x.ProductID !== id);
+        saveDB();
+        refreshAll();
+        bootstrap.Modal.getInstance(document.getElementById('confirmActionModal')).hide();
+        showNotify("Ürün silindi.", "warning");
+    };
+    new bootstrap.Modal(document.getElementById('confirmActionModal')).show();
+}
+
+// 3. SİPARİŞLER (ORDERS) RENDER & TRANSACTION
+function renderOrders() {
+    document.getElementById('orderCustomer').innerHTML = db.Customers.map(c =>
+        `<option value="${c.CustomerID}">${c.CompanyName} (${c.CustomerID})</option>`
+    ).join('');
+    document.getElementById('orderEmployee').innerHTML = db.Employees.map(e =>
+        `<option value="${e.EmployeeID}">${e.FirstName} ${e.LastName}</option>`
+    ).join('');
+    document.getElementById('orderProduct').innerHTML = db.Products.map(p =>
+        `<option value="${p.ProductID}">${p.ProductName} — $${Number(p.UnitPrice).toFixed(2)} (Stok: ${p.UnitsInStock})</option>`
+    ).join('');
+
+    updateOrderPreview();
+
+    document.getElementById('ordersTableBody').innerHTML = db.Orders.slice().reverse().map(o => {
+        const cust = db.Customers.find(c => c.CustomerID === o.CustomerID)?.CompanyName || o.CustomerID;
+        const emp = db.Employees.find(e => e.EmployeeID === o.EmployeeID);
+        const empName = emp ? `${emp.FirstName} ${emp.LastName}` : '-';
+        const details = db.Order_Details.filter(d => d.OrderID === o.OrderID);
+        const total = details.reduce((s, d) => s + (d.UnitPrice * d.Quantity), 0);
+        const itemsText = details.map(d => {
+            const pName = db.Products.find(p => p.ProductID === d.ProductID)?.ProductName || ('Ürün #' + d.ProductID);
+            return `<span class="badge bg-light text-dark border me-1">${pName} <strong>x${d.Quantity}</strong></span>`;
+        }).join(' ');
+
+        return `
+            <tr>
+                <td class="fw-bold text-primary">#${o.OrderID}</td>
+                <td class="small text-muted">${o.OrderDate}</td>
+                <td class="fw-medium">${cust}</td>
+                <td class="small">${empName}</td>
+                <td>${itemsText}</td>
+                <td class="text-end fw-bold text-success">$${total.toFixed(2)}</td>
+            </tr>`;
+    }).join('');
+}
+
+function updateOrderPreview() {
+    const prodId = Number(document.getElementById('orderProduct').value);
+    const qty = Number(document.getElementById('orderQty').value) || 0;
+    const product = db.Products.find(p => p.ProductID === prodId);
+    const total = product ? product.UnitPrice * qty : 0;
+    document.getElementById('orderTotalPreview').value = `$${total.toFixed(2)}`;
+}
+
+function createOrder() {
+    const prodId = Number(document.getElementById('orderProduct').value);
+    const qty = Number(document.getElementById('orderQty').value);
+    const product = db.Products.find(p => p.ProductID === prodId);
+
+    if (!product || qty <= 0) {
+        return showNotify("Lütfen geçerli bir sipariş adedi giriniz.", "danger");
+    }
+    if (product.UnitsInStock < qty) {
+        return showNotify(`Yetersiz stok! "${product.ProductName}" için mevcut stok: ${product.UnitsInStock}`, "danger");
+    }
+
+    const newOrderId = Math.max(...db.Orders.map(o => o.OrderID), 10248) + 1;
+    
+    // 1. Orders tablosuna ekle
+    db.Orders.push({
+        OrderID: newOrderId,
+        CustomerID: document.getElementById('orderCustomer').value,
+        EmployeeID: Number(document.getElementById('orderEmployee').value),
+        OrderDate: new Date().toISOString().slice(0, 10)
+    });
+
+    // 2. Order_Details tablosuna ekle
+    db.Order_Details.push({
+        OrderID: newOrderId,
+        ProductID: prodId,
+        UnitPrice: product.UnitPrice,
+        Quantity: qty
+    });
+
+    // 3. Products tablosundan stoğu düş
+    product.UnitsInStock -= qty;
+
+    saveDB();
+    refreshAll();
+    showNotify(`Sipariş #${newOrderId} onaylandı! Stoktan ${qty} adet düşüldü.`);
+}
+
+// 4. MÜŞTERİLER & TEDARİKÇİLER RENDER & EKLEME
+function renderEntities() {
+    document.getElementById('customersTable').innerHTML = `
+        <thead class="table-light">
+            <tr><th>ID</th><th>Şirket Adı</th><th>Yetkili</th><th>Şehir / Ülke</th></tr>
+        </thead>
+        <tbody>
+            ${db.Customers.map(c => `
+                <tr>
+                    <td><span class="badge bg-primary-subtle text-primary">${c.CustomerID}</span></td>
+                    <td class="fw-semibold">${c.CompanyName}</td>
+                    <td class="small">${c.ContactName || '-'}</td>
+                    <td class="small text-muted">${c.City}, ${c.Country}</td>
+                </tr>`).join('')}
+        </tbody>`;
+
+    document.getElementById('suppliersTable').innerHTML = `
+        <thead class="table-light">
+            <tr><th>ID</th><th>Tedarikçi Firma</th><th>Şehir</th><th>Ülke</th></tr>
+        </thead>
+        <tbody>
+            ${db.Suppliers.map(s => `
+                <tr>
+                    <td class="text-muted">#${s.SupplierID}</td>
+                    <td class="fw-semibold">${s.CompanyName}</td>
+                    <td class="small">${s.City}</td>
+                    <td class="small text-muted">${s.Country}</td>
+                </tr>`).join('')}
+        </tbody>`;
+}
+
+function saveCustomer() {
+    const id = document.getElementById('custId').value.trim().toUpperCase();
+    const company = document.getElementById('custCompany').value.trim();
+    const contact = document.getElementById('custContact').value.trim();
+    const city = document.getElementById('custCity').value.trim();
+    const country = document.getElementById('custCountry').value.trim();
+
+    if (id.length < 3 || !company) {
+        return showNotify("Müşteri kodu (en az 3 harf) ve şirket adı zorunludur.", "danger");
+    }
+    if (db.Customers.some(c => c.CustomerID === id)) {
+        return showNotify(`"${id}" müşteri kodu zaten mevcut!`, "danger");
+    }
+
+    db.Customers.push({
+        CustomerID: id,
+        CompanyName: company,
+        ContactName: contact || "Belirtilmedi",
+        City: city || "Belirtilmedi",
+        Country: country || "Turkey"
+    });
+
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('customerModal')).hide();
+    document.getElementById('custId').value = "";
+    document.getElementById('custCompany').value = "";
+    document.getElementById('custContact').value = "";
+    refreshAll();
+    showNotify(`Müşteri "${company}" eklendi.`);
+}
+
+function saveSupplier() {
+    const company = document.getElementById('supCompany').value.trim();
+    const city = document.getElementById('supCity').value.trim();
+    const country = document.getElementById('supCountry').value.trim();
+
+    if (!company) {
+        return showNotify("Tedarikçi firma adı zorunludur.", "danger");
+    }
+
+    const newId = Math.max(...db.Suppliers.map(s => s.SupplierID), 0) + 1;
+    db.Suppliers.push({
+        SupplierID: newId,
+        CompanyName: company,
+        City: city || "Belirtilmedi",
+        Country: country || "Turkey"
+    });
+
+    saveDB();
+    bootstrap.Modal.getInstance(document.getElementById('supplierModal')).hide();
+    document.getElementById('supCompany').value = "";
+    refreshAll();
+    showNotify(`Tedarikçi "${company}" eklendi.`);
+}
+
+// 5. CANLI SQL SORGULAMA MOTORU (SELECT, WHERE, ORDER BY)
+function setSampleSQL(q) {
+    document.getElementById('sqlInput').value = q;
+    runSQL();
+}
+
+function runSQL() {
+    const rawQuery = document.getElementById('sqlInput').value.trim().replace(/;$/, '');
+    const tableEl = document.getElementById('sqlResultTable');
+    const msgEl = document.getElementById('sqlMessage');
+
+    // SELECT [cols] FROM [Table] [WHERE cond] [ORDER BY col [ASC|DESC]]
+    const regex = /^SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+WHERE\s+(.+?))?(?:\s+ORDER\s+BY\s+(\w+)(?:\s+(ASC|DESC))?)?$/i;
+    const match = rawQuery.match(regex);
+
+    if (!match) {
+        msgEl.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Sözdizimi hatası! Örnek: SELECT * FROM Products WHERE UnitPrice > 20 ORDER BY UnitPrice DESC</span>`;
+        tableEl.innerHTML = "";
+        return;
+    }
+
+    const [, selectCols, rawTableName, whereClause, orderCol, orderDir] = match;
+    const tableName = Object.keys(db).find(k => k.toLowerCase() === rawTableName.toLowerCase());
+
+    if (!tableName) {
+        msgEl.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Tablo bulunamadı: <strong>${rawTableName}</strong></span>`;
+        tableEl.innerHTML = "";
+        return;
+    }
+
+    let rows = JSON.parse(JSON.stringify(db[tableName]));
+
+    // WHERE Filtreleme
+    if (whereClause) {
+        const cond = whereClause.match(/^(\w+)\s*(<=|>=|<>|!=|=|<|>)\s*(.+)$/);
+        if (!cond) {
+            msgEl.innerHTML = `<span class="text-danger">WHERE koşulu anlaşılamadı: ${whereClause}</span>`;
+            tableEl.innerHTML = "";
+            return;
+        }
+        const [, colInput, op, rawVal] = cond;
+        rows = rows.filter(r => {
+            const actualCol = Object.keys(r).find(k => k.toLowerCase() === colInput.toLowerCase());
+            if (!actualCol) return false;
+            const left = r[actualCol];
+
+            // Sağ taraf başka bir sütun adı mı yoksa sabit değer mi?
+            const rightCol = Object.keys(r).find(k => k.toLowerCase() === rawVal.trim().toLowerCase());
+            let right;
+            if (rightCol) {
+                right = r[rightCol];
+            } else {
+                const cleaned = rawVal.trim().replace(/^['"]|['"]$/g, '');
+                right = isNaN(cleaned) ? cleaned.toLowerCase() : Number(cleaned);
+            }
+
+            const leftComp = (typeof left === 'string' && !rightCol) ? left.toLowerCase() : left;
+
+            if (op === '>') return leftComp > right;
+            if (op === '<') return leftComp < right;
+            if (op === '>=') return leftComp >= right;
+            if (op === '<=') return leftComp <= right;
+            if (op === '=') return leftComp == right;
+            if (op === '!=' || op === '<>') return leftComp != right;
+            return true;
+        });
+    }
+
+    // ORDER BY Sıralama
+    if (orderCol && rows.length > 0) {
+        const actualOrderCol = Object.keys(rows[0]).find(k => k.toLowerCase() === orderCol.toLowerCase());
+        if (actualOrderCol) {
+            const dir = (orderDir || 'ASC').toUpperCase() === 'DESC' ? -1 : 1;
+            rows.sort((a, b) => {
+                if (a[actualOrderCol] < b[actualOrderCol]) return -1 * dir;
+                if (a[actualOrderCol] > b[actualOrderCol]) return 1 * dir;
+                return 0;
+            });
+        }
+    }
+
+    msgEl.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Sorgu başarıyla çalıştırıldı: <strong>${rows.length}</strong> kayıt listelendi (${tableName}).</span>`;
+    
+    if (rows.length === 0) {
+        tableEl.innerHTML = `<tbody><tr><td class="text-center text-muted py-3">Sorgu kriterlerine uyan kayıt bulunamadı.</td></tr></tbody>`;
+        return;
+    }
+
+    // Sütun seçimi (* veya belirli sütunlar)
+    let cols = Object.keys(rows[0]);
+    if (selectCols.trim() !== '*') {
+        const requested = selectCols.split(',').map(s => s.trim().toLowerCase());
+        cols = cols.filter(c => requested.includes(c.toLowerCase()));
+    }
+
+    tableEl.innerHTML = `
+        <thead class="table-light">
+            <tr>${cols.map(c => `<th>${c}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+            ${rows.map(r => `<tr>${cols.map(c => `<td>${r[c]}</td>`).join('')}</tr>`).join('')}
+        </tbody>`;
+}
+
+// Tüm Görünümleri Güncelle
+function refreshAll() {
+    const currentCat = document.getElementById('filterCategory').value || 'all';
+    document.getElementById('filterCategory').innerHTML = `<option value="all">Tüm Kategoriler</option>` +
+        db.Categories.map(c => `<option value="${c.CategoryID}">${c.CategoryName}</option>`).join('');
+    document.getElementById('filterCategory').value = currentCat;
+
+    renderDashboard();
+    renderProducts();
+    renderOrders();
+    renderEntities();
+}
+
+// Sayfa Yüklendiğinde Başlat
+window.onload = function() {
+    refreshAll();
+    runSQL();
+};
+</script>
+</body>
+</html>
